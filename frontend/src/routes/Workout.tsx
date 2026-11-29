@@ -1,6 +1,6 @@
 import * as Dialog from '@radix-ui/react-dialog'
 import { useQueryClient } from '@tanstack/react-query'
-import { useNavigate, useParams } from '@tanstack/react-router'
+import { Link, useNavigate, useParams } from '@tanstack/react-router'
 import { Check, Flame, MoreHorizontal, Plus, TrendingUp } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
@@ -867,7 +867,12 @@ export function WorkoutPage() {
           useActiveSession.getState().clearRest()
           await queryClient.invalidateQueries()
           toast.success(message)
-          void navigate({ to: '/' })
+          // replace: „Fertig“ im Resümee führt zurück zur Seite vor dem Workout
+          void navigate({
+            to: '/workout/$sessionId/recap',
+            params: { sessionId: String(id) },
+            replace: true,
+          })
         },
         onError: (e) => toast.error(errorMessage(e)),
       },
@@ -976,6 +981,11 @@ export function WorkoutPage() {
         )}
         {finished && (
           <div className="mt-6 space-y-3 px-5">
+            <Button asChild className="w-full">
+              <Link to="/workout/$sessionId/recap" params={{ sessionId: String(id) }}>
+                Resümee ansehen
+              </Link>
+            </Button>
             <SessionNote session={session} />
             <Button
               variant="destructive"

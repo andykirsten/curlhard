@@ -379,3 +379,44 @@ def test_muscle_sets_ohne_primärmuskel_und_doppelte_nebenmuskeln():
     assert stats.muscle_sets([(None, [3])], 1) == {3: 0.5}
     assert stats.muscle_sets([(1, [1, 1, 2])], 1) == {1: 1.0, 2: 0.5}
     assert stats.muscle_sets([], 4) == {}
+
+
+def test_session_recap_weights_deltas_and_ignores_warmups():
+    bench = [
+        sr(1, 10, 5, 100),  # Basis
+        sr(2, 3, 5, 110, num=1),
+        sr(2, 3, 5, 110, num=2),
+        sr(2, 3, 10, 40, warm=True),
+    ]
+    row = [sr(2, 3, 8, 60)]  # erste Session der Übung
+    per_exercise = {1: ("Bankdrücken", "weight", bench), 2: ("Rudern", "weight", row)}
+    names = {10: "Brust", 11: "Trizeps", 12: "Rücken"}
+    recap = stats.session_recap(2, per_exercise, {1: 10, 2: 12}, {1: [11, 10], 2: []}, names, None)
+    assert (recap["total_sets"], recap["total_volume_kg"]) == (3, 1580.0)
+    assert recap["pr_count"] == 3  # e1RM, 1-RM und 5-RM
+    chest, back, triceps = recap["muscles"]
+    assert [m["name"] for m in recap["muscles"]] == ["Brust", "Rücken", "Trizeps"]
+    assert (chest["primary"], chest["sets"], chest["intensity"]) == (True, 2.0, 1.0)
+    assert chest["volume_kg"] == 1100.0 and chest["volume_delta_pct"] == 120.0
+    assert chest["top_set"] == {"reps": 5, "weight_kg": 110.0}
+    assert chest["top_set_exercise"] == "Bankdrücken"
+    assert chest["e1rm_delta_pct"] == 10.0 and len(chest["prs"]) == 3
+    assert back["volume_delta_pct"] is None and back["e1rm_delta_pct"] is None
+    assert (triceps["primary"], triceps["sets"], triceps["intensity"]) == (False, 1.0, 0.5)
+    assert triceps["top_set"] is None and triceps["prs"] == []
+
+
+def test_session_recap_counts_only_best_record_per_session():
+    bench = [sr(1, 10, 5, 100), sr(2, 3, 5, 105, num=1), sr(2, 3, 5, 110, num=2)]
+    recap = stats.session_recap(
+        2, {1: ("Bankdrücken", "weight", bench)}, {1: 10}, {1: []}, {10: "Brust"}, None
+    )
+    assert recap["pr_count"] == 3  # e1RM, 1-RM und 5-RM, je nur der Höchstwert
+    assert max(p["value"] for p in recap["muscles"][0]["prs"] if p["kind"] == "nrm") == 110.0
+
+
+def test_session_recap_without_working_sets_is_empty():
+    recap = stats.session_recap(
+        1, {1: ("Bankdrücken", "weight", [sr(1, 1, 5, 40, warm=True)])}, {1: 10}, {1: []}, {}, None
+    )
+    assert recap == {"total_volume_kg": 0.0, "total_sets": 0, "pr_count": 0, "muscles": []}

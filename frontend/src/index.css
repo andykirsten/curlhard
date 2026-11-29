@@ -242,6 +242,83 @@
   }
 }
 
+/* Trainings-Resümee (RecapHud.tsx): Einflüge, Rekord-Stempel und Gold-Blitz. Der Endzustand ist
+   der natürliche Zustand, ohne Animation ist also alles sofort sichtbar. */
+@keyframes recapSlam {
+  0% {
+    opacity: 0;
+    transform: translateY(56px) scale(1.08);
+  }
+  60% {
+    opacity: 1;
+    transform: translateY(-7px) scale(1);
+  }
+  80% {
+    transform: translateY(2px);
+  }
+}
+
+@keyframes recapStamp {
+  0% {
+    opacity: 0;
+    transform: scale(2.4) rotate(-9deg);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(0.92) rotate(1.5deg);
+  }
+  75% {
+    transform: scale(1.05) rotate(0deg);
+  }
+}
+
+@keyframes recapShine {
+  from {
+    transform: translateX(-120%) skewX(-20deg);
+  }
+  to {
+    transform: translateX(420%) skewX(-20deg);
+  }
+}
+
+@keyframes recapFlash {
+  15% {
+    opacity: 1;
+  }
+}
+
+.recap-slam {
+  animation: recapSlam 0.45s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+
+.recap-stamp {
+  animation: recapStamp 0.5s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+
+.recap-shine {
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.7), transparent);
+  animation: recapShine 0.7s ease-in-out both;
+}
+
+.recap-flash {
+  opacity: 0;
+  background: radial-gradient(circle at 50% 33%, hsl(var(--gold) / 0.45), transparent 70%);
+  /* zündet mit dem Muskel (IGNITE_MS) */
+  animation: recapFlash 0.9s ease-out 0.9s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .recap-slam,
+  .recap-stamp {
+    animation: none;
+  }
+
+  .recap-shine,
+  .recap-flash {
+    display: none;
+  }
+}
+
 .safe-bottom {
   padding-bottom: env(safe-area-inset-bottom);
 }

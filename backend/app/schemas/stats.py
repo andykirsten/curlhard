@@ -251,3 +251,44 @@ class LogRead(BaseModel):
     load_type: str
     items: list[LogSession]
     next_before: datetime | None
+
+
+class RecapPr(BaseModel):
+    exercise_name: str
+    kind: Literal["e1rm", "nrm", "reps"]
+    reps: int | None
+    value: float
+
+
+class RecapMuscle(BaseModel):
+    muscle_group_id: int
+    name: str
+    #: mindestens eine Übung mit diesem Muskel als Hauptmuskel
+    primary: bool
+    #: gewichtete Arbeitssätze (Hauptmuskel 1, Nebenmuskel 0,5)
+    sets: float
+    #: sets / höchster Wert aller Muskeln, 0..1
+    intensity: float
+    volume_kg: float
+    #: ggü. dem jeweils letzten Training derselben Übungen; None beim ersten Mal
+    volume_delta_pct: float | None
+    top_set: BestSet | None
+    top_set_exercise: str | None
+    best_e1rm: float | None
+    e1rm_delta_pct: float | None
+    exercises: list[str]
+    prs: list[RecapPr]
+
+
+class SessionRecap(BaseModel):
+    session_id: int
+    started_at: datetime
+    finished_at: datetime | None
+    duration_sec: int | None
+    #: Name des Plantags, falls vorhanden
+    title: str | None
+    total_volume_kg: float
+    total_sets: int
+    pr_count: int
+    #: Hauptmuskeln zuerst, dann nach Sätzen absteigend
+    muscles: list[RecapMuscle]

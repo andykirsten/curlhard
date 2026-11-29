@@ -60,6 +60,7 @@ def _cases(w):
         ("delete", f"/body-weight/{w['body']}", None),
         ("get", f"/sessions/{w['session']}", None),
         ("get", f"/sessions/{w['session']}/previous", None),
+        ("get", f"/sessions/{w['session']}/recap", None),
         ("patch", f"/sessions/{w['session']}", {"note": "gehackt"}),
         ("delete", f"/sessions/{w['session']}", None),
         ("post", f"/sessions/{w['session']}/finish", None),

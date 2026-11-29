@@ -52,11 +52,15 @@ export function timeAgo(value: string): string {
   })
 }
 
+export function minutesLabel(mins: number): string {
+  return mins >= 60 ? `${Math.floor(mins / 60)} h ${mins % 60} min` : `${mins} min`
+}
+
 export function durationLabel(startIso: string, endIso: string | null): string {
   if (!endIso) return 'läuft'
   const mins = Math.max(
     0,
     Math.round((parseApiDate(endIso).getTime() - parseApiDate(startIso).getTime()) / 60000),
   )
-  return mins >= 60 ? `${Math.floor(mins / 60)} h ${mins % 60} min` : `${mins} min`
+  return minutesLabel(mins)
 }
