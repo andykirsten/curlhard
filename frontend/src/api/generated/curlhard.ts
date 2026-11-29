@@ -713,6 +713,38 @@ export interface PublicPlanSummary {
   days: PublicPlanDaySummary[];
 }
 
+export type RecapPrKind = typeof RecapPrKind[keyof typeof RecapPrKind];
+
+
+export const RecapPrKind = {
+  e1rm: 'e1rm',
+  nrm: 'nrm',
+  reps: 'reps',
+} as const;
+
+export interface RecapPr {
+  exercise_name: string;
+  kind: RecapPrKind;
+  reps: number | null;
+  value: number;
+}
+
+export interface RecapMuscle {
+  muscle_group_id: number;
+  name: string;
+  primary: boolean;
+  sets: number;
+  intensity: number;
+  volume_kg: number;
+  volume_delta_pct: number | null;
+  top_set: BestSet | null;
+  top_set_exercise: string | null;
+  best_e1rm: number | null;
+  e1rm_delta_pct: number | null;
+  exercises: string[];
+  prs: RecapPr[];
+}
+
 export interface RecordRow {
   reps: number;
   weight_kg: number | null;
@@ -803,6 +835,18 @@ export interface SessionRead {
   cycle_id: number | null;
   cycle_name: string | null;
   exercises: SessionExerciseRead[];
+}
+
+export interface SessionRecap {
+  session_id: number;
+  started_at: string;
+  finished_at: string | null;
+  duration_sec: number | null;
+  title: string | null;
+  total_volume_kg: number;
+  total_sets: number;
+  pr_count: number;
+  muscles: RecapMuscle[];
 }
 
 export interface SessionSummary {
@@ -6539,6 +6583,108 @@ export function useGetSessionPrevious<TData = Awaited<ReturnType<typeof getSessi
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetSessionPreviousQueryOptions(sessionId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetSessionRecapUrl = (sessionId: number,) => {
+
+
+
+
+  return `/api/v1/sessions/${sessionId}/recap`
+}
+
+/**
+ * Resümee je trainierter Muskelgruppe; wird bei jedem Aufruf aus den Sätzen berechnet.
+ * @summary Get Session Recap
+ */
+export const getSessionRecap = async (sessionId: number, options?: Parameters<typeof customFetch>[1]): Promise<SessionRecap> => {
+
+  return customFetch<SessionRecap>(getGetSessionRecapUrl(sessionId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSessionRecapQueryKey = (sessionId: number,) => {
+    return [
+    `/api/v1/sessions/${sessionId}/recap`
+    ] as const;
+    }
+
+
+export const getGetSessionRecapQueryOptions = <TData = Awaited<ReturnType<typeof getSessionRecap>>, TError = ErrorType<HTTPValidationError>>(sessionId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSessionRecap>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSessionRecapQueryKey(sessionId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSessionRecap>>> = ({ signal }) => getSessionRecap(sessionId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: sessionId !== null && sessionId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSessionRecap>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetSessionRecapQueryResult = NonNullable<Awaited<ReturnType<typeof getSessionRecap>>>
+export type GetSessionRecapQueryError = ErrorType<HTTPValidationError>
+
+
+export function useGetSessionRecap<TData = Awaited<ReturnType<typeof getSessionRecap>>, TError = ErrorType<HTTPValidationError>>(
+ sessionId: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSessionRecap>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSessionRecap>>,
+          TError,
+          Awaited<ReturnType<typeof getSessionRecap>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSessionRecap<TData = Awaited<ReturnType<typeof getSessionRecap>>, TError = ErrorType<HTTPValidationError>>(
+ sessionId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSessionRecap>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSessionRecap>>,
+          TError,
+          Awaited<ReturnType<typeof getSessionRecap>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSessionRecap<TData = Awaited<ReturnType<typeof getSessionRecap>>, TError = ErrorType<HTTPValidationError>>(
+ sessionId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSessionRecap>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Session Recap
+ */
+
+export function useGetSessionRecap<TData = Awaited<ReturnType<typeof getSessionRecap>>, TError = ErrorType<HTTPValidationError>>(
+ sessionId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSessionRecap>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetSessionRecapQueryOptions(sessionId,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

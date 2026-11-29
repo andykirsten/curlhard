@@ -456,3 +456,97 @@ def plateau_weeks(rows: list[dict], now: datetime) -> int | None:
     if best is None:
         return None
     return max((now - best["date"]).days // 7, 0)
+
+
+def session_recap(
+    session_id: int,
+    per_exercise: dict[int, tuple[str, str, list[SetData]]],
+    primary: dict[int, int | None],
+    secondary: dict[int, list[int]],
+    muscle_names: dict[int, str],
+    bw: float | None,
+) -> dict:
+    """Kennzahlen einer Session je Muskelgruppe (Satz-Gewichtung wie `muscle_sets`).
+
+    per_exercise: ID → (Name, Lasttyp, alle Sätze der Übung). Volumen, Top-Satz, e1RM und
+    Rekorde zählen nur für den Hauptmuskel; Deltas vergleichen mit der Session davor.
+    """
+    acc: dict[int, dict] = {}
+    total_volume, total_sets, pr_count = 0.0, 0, 0
+    for ex_id, (name, load_type, sets) in per_exercise.items():
+        rows = history(sets, load_type, bw)
+        i = next((i for i, r in enumerate(rows) if r["session_id"] == session_id), None)
+        if i is None:
+            continue
+        cur, prev = rows[i], rows[i - 1] if i else None
+        prs = [
+            {"exercise_name": name, "kind": e["kind"], "reps": e["reps"], "value": e["value"]}
+            for e in pr_timeline(pr_events(sets, load_type, bw))
+            if e["session_id"] == session_id
+        ]
+        volume = cur["volume"] or 0.0
+        total_volume += volume
+        total_sets += cur["working_sets"]
+        pr_count += len(prs)
+        main = primary.get(ex_id)
+        for mid in {main, *secondary.get(ex_id, [])} - {None}:
+            m = acc.setdefault(
+                mid,
+                {
+                    "primary": False,
+                    "sets": 0.0,
+                    "volume": 0.0,
+                    "vol_now": 0.0,
+                    "vol_before": 0.0,
+                    "compared": False,
+                    "top": None,
+                    "e1": None,
+                    "exercises": [],
+                    "prs": [],
+                },
+            )
+            m["exercises"].append(name)
+            if mid != main:
+                m["sets"] += SECONDARY_WEIGHT * cur["working_sets"]
+                continue
+            m["primary"] = True
+            m["sets"] += cur["working_sets"]
+            m["volume"] += volume
+            m["prs"] += prs
+            if prev is not None and prev["volume"] is not None:
+                m["compared"] = True
+                m["vol_now"] += volume
+                m["vol_before"] += prev["volume"]
+            best = cur["best_set"]
+            if load_type != "time" and (
+                m["top"] is None or (best["weight_kg"], best["reps"]) > m["top"][:2]
+            ):
+                m["top"] = (best["weight_kg"], best["reps"], name)
+            if cur["e1rm"] is not None and (m["e1"] is None or cur["e1rm"] > m["e1"][0]):
+                m["e1"] = (cur["e1rm"], prev["e1rm"] if prev else None)
+    peak = max((m["sets"] for m in acc.values()), default=0.0) or 1.0
+    muscles = [
+        {
+            "muscle_group_id": mid,
+            "name": muscle_names[mid],
+            "primary": m["primary"],
+            "sets": m["sets"],
+            "intensity": round(m["sets"] / peak, 2),
+            "volume_kg": round(m["volume"], 2),
+            "volume_delta_pct": pct(m["vol_now"], m["vol_before"]) if m["compared"] else None,
+            "top_set": {"reps": m["top"][1], "weight_kg": m["top"][0]} if m["top"] else None,
+            "top_set_exercise": m["top"][2] if m["top"] else None,
+            "best_e1rm": m["e1"][0] if m["e1"] else None,
+            "e1rm_delta_pct": pct(*m["e1"]) if m["e1"] else None,
+            "exercises": m["exercises"],
+            "prs": m["prs"],
+        }
+        for mid, m in acc.items()
+    ]
+    muscles.sort(key=lambda r: (not r["primary"], -r["sets"], r["name"]))
+    return {
+        "total_volume_kg": round(total_volume, 2),
+        "total_sets": total_sets,
+        "pr_count": pr_count,
+        "muscles": muscles,
+    }

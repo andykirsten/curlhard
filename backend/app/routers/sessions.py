@@ -9,6 +9,7 @@ from app.deps import CurrentUser, DbSession
 from app.models import (
     Exercise,
     ExerciseNote,
+    MuscleGroup,
     Plan,
     PlanDay,
     PlanExercise,
@@ -19,7 +20,8 @@ from app.models import (
     utcnow,
 )
 from app.repositories.common import apply_order, get_owned, get_visible_exercise
-from app.repositories.sets import load_sets
+from app.repositories.muscles import secondary_map
+from app.repositories.sets import load_all_sets, load_sets
 from app.schemas.plans import OrderUpdate
 from app.schemas.sessions import (
     PreviousExercise,
@@ -35,7 +37,7 @@ from app.schemas.sessions import (
     SetRead,
     SetUpdate,
 )
-from app.schemas.stats import CycleRef, LastSet, TodayRead
+from app.schemas.stats import CycleRef, LastSet, SessionRecap, TodayRead
 from app.services import cycles as cycle_service
 from app.services import progression, stats
 from app.services.previous import PreviousSets, last_sets_for
@@ -329,6 +331,35 @@ def get_session_previous(session_id: int, user: CurrentUser, db: DbSession):
     return SessionPrevious(
         plan_day_name=day.name if day else None, planned_exercise_ids=planned, exercises=out
     )
+
+
+@router.get("/sessions/{session_id}/recap", response_model=SessionRecap)
+def get_session_recap(session_id: int, user: CurrentUser, db: DbSession):
+    """Resümee je trainierter Muskelgruppe; wird bei jedem Aufruf aus den Sätzen berechnet."""
+    ws = get_owned(db, WorkoutSession, session_id, user.id, "Session")  # type: ignore[arg-type]
+    day = db.get(PlanDay, ws.plan_day_id) if ws.plan_day_id is not None else None
+    # shortcut: lädt alle Sätze des Users, bei spürbarer Latenz auf Übungen der Session einschränken
+    per_exercise = load_all_sets(db, user.id)  # type: ignore[arg-type]
+    ids = list(per_exercise)
+    primary = dict(
+        db.exec(
+            select(Exercise.id, Exercise.primary_muscle_group_id).where(col(Exercise.id).in_(ids))
+        ).all()
+    )
+    names = {g.id: g.name for g in db.exec(select(MuscleGroup)).all()}
+    recap = stats.session_recap(
+        session_id, per_exercise, primary, secondary_map(db, ids), names, user.body_weight_kg
+    )
+    return {
+        "session_id": ws.id,
+        "started_at": ws.started_at,
+        "finished_at": ws.finished_at,
+        "duration_sec": int((ws.finished_at - ws.started_at).total_seconds())
+        if ws.finished_at
+        else None,
+        "title": day.name if day else None,
+        **recap,
+    }
 
 
 @router.patch("/sessions/{session_id}", response_model=SessionRead)

@@ -145,6 +145,14 @@ test('Einladung → Registrierung → Plan → Workout loggen → Fortschritt', 
 
   // --- Training beenden, im Verlauf auffindbar ---
   await page.getByRole('button', { name: 'Beenden' }).click()
+  // Resümee startet automatisch: Intro → Brust → Finale
+  await expect(page).toHaveURL(/\/workout\/\d+\/recap$/)
+  await expect(page.getByRole('heading', { name: 'Training abgeschlossen' })).toBeVisible()
+  await page.getByRole('button', { name: 'Weiter', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Brust' })).toBeVisible()
+  await page.getByRole('button', { name: 'Weiter', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Starke Leistung' })).toBeVisible()
+  await page.getByRole('button', { name: 'Fertig', exact: true }).click()
   await expect(page.getByRole('heading', { name: /Heute/ })).toBeVisible()
   await page.getByRole('link', { name: 'Verlauf', exact: true }).click()
   await expect(page.getByText('2 Übungen · 3 Sätze')).toBeVisible()
@@ -175,6 +183,12 @@ test('Einladung → Registrierung → Plan → Workout loggen → Fortschritt', 
   // --- Workout (hier die beendete Session): Titel antippen öffnet die Schnellansicht mit Link zur vollen Seite ---
   await page.getByRole('link', { name: 'Zusammenfassung' }).click()
   await expect(page.getByTestId('exercise-title')).toHaveText('Bankdrücken')
+  // Resümee erneut öffnen; „Fertig“ führt zurück in die Session
+  await page.getByRole('link', { name: 'Resümee ansehen' }).click()
+  await expect(page).toHaveURL(/\/recap$/)
+  await page.getByRole('button', { name: 'Überspringen' }).click()
+  await page.getByRole('button', { name: 'Fertig', exact: true }).click()
+  await expect(page).toHaveURL(/\/workout\/\d+$/)
   await page.getByTestId('exercise-title').getByRole('button').click()
   await expect(page.getByRole('dialog').getByText('Nächstes PR-Ziel')).toBeVisible()
   await page.getByRole('link', { name: 'Alle Statistiken' }).click()

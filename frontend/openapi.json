@@ -2652,6 +2652,49 @@
         }
       }
     },
+    "/api/v1/sessions/{session_id}/recap": {
+      "get": {
+        "tags": [
+          "sessions"
+        ],
+        "summary": "Get Session Recap",
+        "description": "Resümee je trainierter Muskelgruppe; wird bei jedem Aufruf aus den Sätzen berechnet.",
+        "operationId": "get_session_recap",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionRecap"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/sessions/{session_id}/finish": {
       "post": {
         "tags": [
@@ -6344,6 +6387,159 @@
         ],
         "title": "PublicPlanSummary"
       },
+      "RecapMuscle": {
+        "properties": {
+          "muscle_group_id": {
+            "type": "integer",
+            "title": "Muscle Group Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "primary": {
+            "type": "boolean",
+            "title": "Primary"
+          },
+          "sets": {
+            "type": "number",
+            "title": "Sets"
+          },
+          "intensity": {
+            "type": "number",
+            "title": "Intensity"
+          },
+          "volume_kg": {
+            "type": "number",
+            "title": "Volume Kg"
+          },
+          "volume_delta_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Volume Delta Pct"
+          },
+          "top_set": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BestSet"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "top_set_exercise": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Top Set Exercise"
+          },
+          "best_e1rm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best E1Rm"
+          },
+          "e1rm_delta_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "E1Rm Delta Pct"
+          },
+          "exercises": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Exercises"
+          },
+          "prs": {
+            "items": {
+              "$ref": "#/components/schemas/RecapPr"
+            },
+            "type": "array",
+            "title": "Prs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "muscle_group_id",
+          "name",
+          "primary",
+          "sets",
+          "intensity",
+          "volume_kg",
+          "volume_delta_pct",
+          "top_set",
+          "top_set_exercise",
+          "best_e1rm",
+          "e1rm_delta_pct",
+          "exercises",
+          "prs"
+        ],
+        "title": "RecapMuscle"
+      },
+      "RecapPr": {
+        "properties": {
+          "exercise_name": {
+            "type": "string",
+            "title": "Exercise Name"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "e1rm",
+              "nrm",
+              "reps"
+            ],
+            "title": "Kind"
+          },
+          "reps": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reps"
+          },
+          "value": {
+            "type": "number",
+            "title": "Value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "exercise_name",
+          "kind",
+          "reps",
+          "value"
+        ],
+        "title": "RecapPr"
+      },
       "RecordRow": {
         "properties": {
           "reps": {
@@ -6867,6 +7063,85 @@
           "exercises"
         ],
         "title": "SessionRead"
+      },
+      "SessionRecap": {
+        "properties": {
+          "session_id": {
+            "type": "integer",
+            "title": "Session Id"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "duration_sec": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Sec"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "total_volume_kg": {
+            "type": "number",
+            "title": "Total Volume Kg"
+          },
+          "total_sets": {
+            "type": "integer",
+            "title": "Total Sets"
+          },
+          "pr_count": {
+            "type": "integer",
+            "title": "Pr Count"
+          },
+          "muscles": {
+            "items": {
+              "$ref": "#/components/schemas/RecapMuscle"
+            },
+            "type": "array",
+            "title": "Muscles"
+          }
+        },
+        "type": "object",
+        "required": [
+          "session_id",
+          "started_at",
+          "finished_at",
+          "duration_sec",
+          "title",
+          "total_volume_kg",
+          "total_sets",
+          "pr_count",
+          "muscles"
+        ],
+        "title": "SessionRecap"
       },
       "SessionSummary": {
         "properties": {
