@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { formatElapsed } from '@/lib/workout'
@@ -20,8 +21,16 @@ export function WorkoutHeader({
   const elapsed = formatElapsed(now - new Date(startedAt).getTime())
 
   return (
-    <header className="safe-top flex items-start justify-between gap-3 px-5 pb-3 pt-4">
-      <div>
+    <header className="safe-top flex items-start gap-1 px-5 pb-3 pt-4 [--safe-min-t:1rem]">
+      {/* Installierte iOS-App hat keine Zurück-Geste: die Session läuft weiter („Fortsetzen“ auf Heute) */}
+      <Link
+        to="/"
+        aria-label="Zur Übersicht, Training läuft weiter"
+        className="-ml-3 flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-lg"
+      >
+        ←
+      </Link>
+      <div className="flex-1">
         <h1 className="flex items-center gap-2 font-sans text-xs font-bold uppercase tracking-[0.14em] text-primary">
           <span
             aria-hidden

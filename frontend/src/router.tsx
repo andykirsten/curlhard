@@ -8,7 +8,9 @@ import {
   redirect,
 } from '@tanstack/react-router'
 import { getMeQueryOptions } from '@/api'
-import { AppLayout, Spinner } from '@/components/Layout'
+import { ApiError } from '@/api/fetcher'
+import { AppLayout, ErrorState, Spinner } from '@/components/Layout'
+import { errorMessage } from '@/lib/query'
 
 interface RouterContext {
   queryClient: QueryClient
@@ -47,9 +49,15 @@ const appRoute = createRoute({
       await context.queryClient.ensureQueryData({
         ...getMeQueryOptions(),
         staleTime: 60_000,
+        // offline scheitern statt endlos zu pausieren (sonst bliebe „Lädt …“ stehen)
+        networkMode: 'always',
       })
-    } catch {
-      throw redirect({ to: '/login' })
+    } catch (e) {
+      // Nur eine abgelehnte Anmeldung führt zum Login, kein Netz- oder Serverfehler
+      if (e instanceof ApiError && (e.status === 401 || e.status === 403)) {
+        throw redirect({ to: '/login' })
+      }
+      throw e
     }
   },
   component: AppLayout,
@@ -130,6 +138,11 @@ export const router = createRouter({
   routeTree,
   context: { queryClient: undefined as unknown as QueryClient },
   defaultPreload: 'intent',
+  scrollRestoration: true,
+  // Neu laden hilft bei fehlendem Netz (App-Shell kommt aus dem Service Worker) und veralteten Chunks
+  defaultErrorComponent: ({ error }) => (
+    <ErrorState message={errorMessage(error)} onRetry={() => window.location.reload()} />
+  ),
 })
 
 declare module '@tanstack/react-router' {

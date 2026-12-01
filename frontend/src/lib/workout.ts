@@ -59,6 +59,25 @@ export function compareLabel(
   return `Letztes Mal: ${source} · ${formatDate(prev.source_started_at, 'EEEEEE, dd.MM.')}`
 }
 
+interface SetValue {
+  reps: number
+  weight_kg: number
+}
+
+/**
+ * Vorbelegung des nächsten Arbeitssatzes: der entsprechende Satz vom letzten Mal, verschoben um
+ * die Abweichung, mit der heute schon vom letzten Mal abgewichen wurde (heute 100 statt 95 kg →
+ * auch der nächste Satz +5 kg). Ohne Vergleichssatz der letzte Satz von heute.
+ */
+export function nextPrefill(prevSets: SetValue[], working: SetValue[]): SetValue | undefined {
+  const last = working.at(-1)
+  const prev = prevSets[working.length]
+  if (!prev) return last
+  const prevBefore = prevSets[working.length - 1]
+  const shift = last && prevBefore ? last.weight_kg - prevBefore.weight_kg : 0
+  return { reps: prev.reps, weight_kg: Math.max(0, prev.weight_kg + shift) }
+}
+
 export interface Proposal {
   weight: number
   reps: number

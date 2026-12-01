@@ -143,19 +143,28 @@ test('Einladung → Registrierung → Plan → Workout loggen → Fortschritt', 
   await page.getByRole('button', { name: 'Ausblenden' }).click()
   await expect(page.getByTestId('active-row')).toContainText('× 60 kg')
 
-  // --- Training beenden, im Verlauf auffindbar ---
+  // --- Doppeltipp (prellender Finger) erzeugt nur einen Satz ---
+  await page.getByRole('button', { name: /Satz abhaken/ }).dblclick()
+  await expect(doneRows).toHaveCount(2)
+  await page.getByRole('button', { name: 'Weiter', exact: true }).click()
+
+  // --- Training beenden (mit Rückfrage), im Verlauf auffindbar ---
   await page.getByRole('button', { name: 'Beenden' }).click()
-  // Resümee startet automatisch: Intro → Brust → Finale
+  await expect(page.getByRole('dialog')).toContainText('4 Sätze erfasst')
+  await page.getByRole('button', { name: 'Training beenden' }).click()
+  // Resümee startet automatisch: Intro → Brust → Schultern → Finale
   await expect(page).toHaveURL(/\/workout\/\d+\/recap$/)
   await expect(page.getByRole('heading', { name: 'Training abgeschlossen' })).toBeVisible()
   await page.getByRole('button', { name: 'Weiter', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Brust' })).toBeVisible()
   await page.getByRole('button', { name: 'Weiter', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Schultern' })).toBeVisible()
+  await page.getByRole('button', { name: 'Weiter', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Starke Leistung' })).toBeVisible()
   await page.getByRole('button', { name: 'Fertig', exact: true }).click()
   await expect(page.getByRole('heading', { name: /Heute/ })).toBeVisible()
   await page.getByRole('link', { name: 'Verlauf', exact: true }).click()
-  await expect(page.getByText('2 Übungen · 3 Sätze')).toBeVisible()
+  await expect(page.getByText('2 Übungen · 4 Sätze')).toBeVisible()
 
   // --- Übungsdetail: Kennzahlen aus den geloggten Sätzen ---
   await page.getByRole('link', { name: 'Übungen', exact: true }).click()

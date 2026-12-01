@@ -11,7 +11,11 @@ export const queryClient = new QueryClient({
   },
 })
 
+export const OFFLINE_MESSAGE = 'Keine Verbindung zum Server'
+
 export function errorMessage(error: unknown): string {
+  // fetch wirft bei Netzwerkfehlern einen TypeError mit browserabhängigem englischem Text
+  if (error instanceof TypeError) return OFFLINE_MESSAGE
   if (error instanceof ApiError) {
     const errors = (error.details as { errors?: { loc: (string | number)[]; msg: string }[] })
       ?.errors

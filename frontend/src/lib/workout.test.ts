@@ -6,6 +6,7 @@ import {
   exerciseProgress,
   exerciseVolume,
   formatElapsed,
+  nextPrefill,
   proposalFor,
   volumePercent,
 } from './workout'
@@ -123,5 +124,31 @@ describe('proposalFor', () => {
     const hold = proposalFor({ kind: 'hold', weight_kg: 80, reps: 12 }, 'weight', 2.5)
     expect(hold.weight).toBe(80)
     expect(hold.reason).toContain('halten')
+  })
+})
+
+describe('nextPrefill', () => {
+  const prev = [
+    { reps: 8, weight_kg: 95 },
+    { reps: 7, weight_kg: 95 },
+    { reps: 10, weight_kg: 80 },
+  ]
+  it('nimmt ohne heutige Sätze den ersten Satz vom letzten Mal', () => {
+    expect(nextPrefill(prev, [])).toEqual({ reps: 8, weight_kg: 95 })
+  })
+  it('führt die heutige Abweichung im nächsten Satz fort', () => {
+    expect(nextPrefill(prev, [{ reps: 8, weight_kg: 100 }])).toEqual({ reps: 7, weight_kg: 100 })
+    const today = [
+      { reps: 8, weight_kg: 95 },
+      { reps: 7, weight_kg: 97.5 },
+    ]
+    expect(nextPrefill(prev, today)).toEqual({ reps: 10, weight_kg: 82.5 })
+  })
+  it('bleibt ohne Abweichung beim letzten Mal', () => {
+    expect(nextPrefill(prev, [{ reps: 9, weight_kg: 95 }])).toEqual({ reps: 7, weight_kg: 95 })
+  })
+  it('fällt ohne Vergleichssatz auf den letzten Satz von heute zurück', () => {
+    expect(nextPrefill([], [{ reps: 5, weight_kg: 60 }])).toEqual({ reps: 5, weight_kg: 60 })
+    expect(nextPrefill([], [])).toBeUndefined()
   })
 })

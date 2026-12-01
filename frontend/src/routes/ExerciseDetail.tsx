@@ -1,6 +1,8 @@
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import { useExerciseInsights, useExerciseSummary, useGetExercise, useListMuscleGroups } from '@/api'
-import { EmptyState, PageHeader, Spinner } from '@/components/Layout'
+import { ApiError } from '@/api/fetcher'
+import { EmptyState, ErrorState, PageHeader, Spinner } from '@/components/Layout'
+import { errorMessage, OFFLINE_MESSAGE } from '@/lib/query'
 import { ExerciseHero } from '@/components/exercise/ExerciseHero'
 import { HistoryTab } from '@/components/exercise/HistoryTab'
 import { StatsTab } from '@/components/exercise/StatsTab'
@@ -24,7 +26,21 @@ export function ExerciseDetailPage() {
   const insights = useExerciseInsights(id)
 
   if (exercise.isLoading) return <Spinner />
-  if (!exercise.data) return <EmptyState title="Übung nicht gefunden" />
+  if (!exercise.data) {
+    return (
+      <>
+        <PageHeader title="Übung" back="/exercises" backHistory />
+        {exercise.error instanceof ApiError && exercise.error.status === 404 ? (
+          <EmptyState title="Übung nicht gefunden" />
+        ) : (
+          <ErrorState
+            message={exercise.error ? errorMessage(exercise.error) : OFFLINE_MESSAGE}
+            onRetry={() => void exercise.refetch()}
+          />
+        )}
+      </>
+    )
+  }
   const muscleName = muscles.data?.find((m) => m.id === exercise.data.primary_muscle_group_id)?.name
 
   return (

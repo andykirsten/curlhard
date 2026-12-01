@@ -1,16 +1,17 @@
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { useListCycles, useListSessions } from '@/api'
-import { EmptyState, PageHeader, Spinner } from '@/components/Layout'
+import { EmptyState, ErrorState, PageHeader, Spinner } from '@/components/Layout'
 import { Badge, Card, CardContent } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
 import { Select } from '@/components/ui/input'
 import { durationLabel, formatDate, formatShortDate } from '@/lib/dates'
+import { errorMessage } from '@/lib/query'
 
 export function HistoryPage() {
   const [cycleFilter, setCycleFilter] = useState('')
   const cycles = useListCycles()
-  const { data, isLoading } = useListSessions({
+  const { data, isLoading, error, refetch } = useListSessions({
     limit: 100,
     // undefined statt null: orval serialisiert null als "null" in die Query
     cycle_id: cycleFilter ? Number(cycleFilter) : undefined,
@@ -46,6 +47,9 @@ export function HistoryPage() {
           </p>
         )}
         {isLoading && <Spinner />}
+        {error && !data && (
+          <ErrorState message={errorMessage(error)} onRetry={() => void refetch()} />
+        )}
         {data?.length === 0 && (
           <EmptyState
             title="Noch keine Trainings"

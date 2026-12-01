@@ -143,7 +143,15 @@ export function RegisterForm({ onSubmit, pending, serverError }: FormProps<Regis
   return (
     <form className="space-y-4" onSubmit={handleSubmit(onSubmit)} noValidate>
       <Field label="Einladungscode" error={errors.invite_code?.message}>
-        <Input autoComplete="off" {...register('invite_code')} aria-label="Einladungscode" />
+        {/* Codes unterscheiden Groß-/Kleinschreibung: iOS darf nichts „korrigieren“ */}
+        <Input
+          autoComplete="off"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          {...register('invite_code')}
+          aria-label="Einladungscode"
+        />
       </Field>
       <Field label="Name" error={errors.display_name?.message}>
         <Input autoComplete="name" {...register('display_name')} aria-label="Name" />

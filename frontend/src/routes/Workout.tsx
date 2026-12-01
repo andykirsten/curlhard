@@ -32,8 +32,9 @@ import {
   type SetRead,
   type Suggestion,
 } from '@/api'
+import { ApiError } from '@/api/fetcher'
 import { ExercisePicker } from '@/components/ExercisePicker'
-import { EmptyState, PageHeader, Spinner } from '@/components/Layout'
+import { EmptyState, ErrorState, PageHeader, Spinner } from '@/components/Layout'
 import { SetEntry, type SetValues } from '@/components/SetEntry'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/input'
@@ -47,15 +48,37 @@ import { SetTable, type ActiveRow } from '@/components/workout/SetTable'
 import { VolumeBar } from '@/components/workout/VolumeBar'
 import { WorkoutHeader } from '@/components/workout/WorkoutHeader'
 import { plateLoad, plateSummary } from '@/lib/plates'
-import { errorMessage } from '@/lib/query'
+import { errorMessage, OFFLINE_MESSAGE } from '@/lib/query'
 import { useBarWeight } from '@/lib/useBarWeight'
 import { kindFields, kindOf, type SetKind, type SetType } from '@/lib/setKind'
 import { groupRuns } from '@/lib/superset'
 import { warmupSets } from '@/lib/warmup'
 import { formatWeight } from '@/lib/weight'
-import { compareLabel, e1rm, exerciseProgress, exerciseVolume, proposalFor } from '@/lib/workout'
+import {
+  compareLabel,
+  e1rm,
+  exerciseProgress,
+  exerciseVolume,
+  nextPrefill,
+  proposalFor,
+} from '@/lib/workout'
 import { useActiveSession } from '@/stores/activeSession'
 import { useSettings } from '@/stores/settings'
+
+// Prellende Doppeltipps auf „Satz abhaken“ ignorieren. Modulweit, weil ExerciseFocus beim
+// Übungswechsel (Supersatz) neu gemountet wird und der zweite Tipp sonst die nächste Übung träfe.
+// Jede andere Berührung dazwischen hebt die Sperre auf: dann ist der nächste Satz Absicht.
+const DOUBLE_TAP_MS = 350
+let lastLogAt = 0
+if (typeof window !== 'undefined') {
+  window.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (!(e.target as Element | null)?.closest?.('[data-log-submit]')) lastLogAt = 0
+    },
+    true,
+  )
+}
 
 interface RecordMomentData {
   exercise: string
@@ -75,7 +98,7 @@ function RecordMoment({ data, onClose }: { data: RecordMomentData; onClose: () =
       <Dialog.Portal>
         <Dialog.Content
           aria-describedby={undefined}
-          className="safe-top safe-bottom fixed inset-0 z-50 flex flex-col justify-between bg-primary p-6 text-primary-foreground"
+          className="safe-top safe-bottom fixed inset-0 z-50 flex flex-col justify-between bg-primary p-6 text-primary-foreground [--safe-min-b:1.5rem] [--safe-min-t:1.5rem]"
           style={{
             backgroundImage:
               'repeating-linear-gradient(135deg, rgba(0,0,0,0.08) 0 24px, transparent 24px 48px)',
@@ -240,9 +263,8 @@ function ExerciseFocus({
   const { bar, setting } = useBarWeight(se.exercise_id, loadType === 'weight')
 
   const working = se.sets.filter((s) => !s.is_warmup)
-  const lastSet = working.at(-1)
   const fallback = summary.data?.last_session?.best_set
-  const source = prevSets[working.length] ?? lastSet
+  const source = nextPrefill(prevSets, working)
   // Vorschlag nur für den ersten Arbeitssatz; Tap auf den Chip stellt die alten Werte wieder her
   const [declined, setDeclined] = useState(false)
   const proposal =
@@ -265,28 +287,39 @@ function ExerciseFocus({
     ? { reps: nextWarmup.reps, weight: nextWarmup.weight_kg, warmup: true }
     : { reps: prefill.reps, weight: warmupTarget ?? prefill.weight, warmup: false }
 
-  // Dock-Werte: werden nach jedem Satz (bzw. wenn Vergleichsdaten eintreffen) neu vorbelegt
-  const seedKey = `${se.id}:${se.sets.length}:${prevSets.length}:${fallback ? 1 : 0}:${warmupTarget ?? ''}`
-  const [seed, setSeed] = useState(seedKey)
+  // Dock-Werte: werden nach jedem Satz neu vorbelegt. Treffen Vergleichsdaten erst später ein,
+  // nur solange noch nichts von Hand verstellt wurde.
+  const stepKey = `${se.id}:${se.sets.length}:${warmupTarget ?? ''}`
+  const dataKey = `${prevSets.length}:${fallback ? 1 : 0}`
+  const [seed, setSeed] = useState({ step: stepKey, data: dataKey })
+  const [touched, setTouched] = useState(false)
   const [weight, setWeight] = useState(start.weight)
   const [reps, setReps] = useState(start.reps)
   const [warmup, setWarmup] = useState(start.warmup)
   const [setType, setSetType] = useState<SetType>('normal')
   const kind: SetKind = warmup ? 'warmup' : setType
   const [rpe, setRpe] = useState<number | null>(null)
-  if (seed !== seedKey) {
-    setSeed(seedKey)
-    setWeight(start.weight)
-    setReps(start.reps)
-    setWarmup(start.warmup)
-    setSetType('normal')
-    setRpe(null)
+  if (seed.step !== stepKey || seed.data !== dataKey) {
+    const stepChanged = seed.step !== stepKey
+    setSeed({ step: stepKey, data: dataKey })
+    if (stepChanged || !touched) {
+      setWeight(start.weight)
+      setReps(start.reps)
+      setWarmup(start.warmup)
+    }
+    if (stepChanged) {
+      setTouched(false)
+      setSetType('normal')
+      setRpe(null)
+    }
   }
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: key })
   const showError = (e: unknown) => toast.error(errorMessage(e))
 
   const log = async (v: SetValues) => {
+    if (Date.now() - lastLogAt < DOUBLE_TAP_MS) return
+    lastLogAt = Date.now()
     const tempId = -Date.now()
     const bestBefore = summary.data?.e1rm ?? null
     const setNumber = working.length + 1
@@ -400,30 +433,41 @@ function ExerciseFocus({
   const memo = note.data?.note?.trim()
 
   return (
-    <div
-      className="touch-pan-y"
-      onPointerDown={(e) => {
-        swipe.current = { x: e.clientX, y: e.clientY }
-      }}
-      onPointerUp={(e) => {
-        const start = swipe.current
-        swipe.current = null
-        if (!start) return
-        const dx = e.clientX - start.x
-        const dy = e.clientY - start.y
-        if (Math.abs(dx) > 60 && Math.abs(dy) < 40) onGo(dx < 0 ? 1 : -1)
-      }}
-    >
+    <div>
       <VolumeBar
         exercise={name}
         today={volumeToday}
         last={volumeLast}
         unit={loadType === 'time' ? 's' : 'kg'}
       />
-      <section aria-label="Übung" className="border-t px-5 pt-3">
+      {/* Wischgeste nur hier: Dock und Sheets liegen außerhalb, dort wechselt Wischen nicht die Übung */}
+      <section
+        aria-label="Übung"
+        className="touch-pan-y border-t px-5 pt-3"
+        onPointerDown={(e) => {
+          swipe.current = { x: e.clientX, y: e.clientY }
+        }}
+        onPointerCancel={() => {
+          swipe.current = null
+        }}
+        onPointerUp={(e) => {
+          const start = swipe.current
+          swipe.current = null
+          if (!start) return
+          const dx = e.clientX - start.x
+          const dy = e.clientY - start.y
+          if (Math.abs(dx) > 60 && Math.abs(dy) < 40) onGo(dx < 0 ? 1 : -1)
+        }}
+      >
+        {/* -my-3 py-3: 44 px Trefferfläche ohne zusätzliche Höhe */}
         <div className="flex items-center justify-between gap-3 text-[13px] font-semibold text-muted-foreground">
           {index > 0 ? (
-            <button type="button" aria-label="Vorherige Übung" onClick={() => onGo(-1)}>
+            <button
+              type="button"
+              aria-label="Vorherige Übung"
+              className="-my-3 py-3"
+              onClick={() => onGo(-1)}
+            >
               ‹ Übung {index + 1} / {total}
             </button>
           ) : (
@@ -432,19 +476,26 @@ function ExerciseFocus({
             </span>
           )}
           {nextName ? (
-            <button type="button" className="truncate text-right" onClick={() => onGo(1)}>
+            <button
+              type="button"
+              className="-my-3 truncate py-3 text-right"
+              onClick={() => onGo(1)}
+            >
               Danach: {nextName}
             </button>
           ) : (
             !finished && (
-              <button type="button" onClick={onAddExercise}>
+              <button type="button" className="-my-3 py-3" onClick={onAddExercise}>
                 + Übung hinzufügen
               </button>
             )
           )}
         </div>
         <div className="mt-1 flex items-start justify-between gap-2">
-          <h2 className="font-display text-[44px] uppercase leading-none" data-testid="exercise-title">
+          <h2
+            className="min-w-0 hyphens-auto break-words font-display text-[44px] uppercase leading-none"
+            data-testid="exercise-title"
+          >
             <button
               type="button"
               aria-label={`${name}: Übungsdetails ansehen`}
@@ -457,7 +508,7 @@ function ExerciseFocus({
           <button
             type="button"
             aria-label="Übungsmenü"
-            className="-mr-2 mt-1 rounded-md p-2 hover:bg-accent"
+            className="-mr-3 flex h-11 w-11 shrink-0 items-center justify-center rounded-md hover:bg-accent"
             onClick={() => setMenuOpen(true)}
           >
             <MoreHorizontal className="h-5 w-5" />
@@ -466,7 +517,7 @@ function ExerciseFocus({
         <button
           type="button"
           aria-label="Memos bearbeiten"
-          className="mt-1 block w-full truncate text-left text-sm font-medium italic text-muted-foreground"
+          className="-mb-1 block w-full truncate py-2 text-left text-sm font-medium italic text-muted-foreground"
           onClick={() => setNotesOpen(true)}
         >
           {memo ? `Memo: ${memo}` : se.note ? `Session-Memo: ${se.note}` : 'Memo hinzufügen'}
@@ -496,6 +547,7 @@ function ExerciseFocus({
               }
               setWarmupTarget(null)
               setDeclined(true)
+              setTouched(true)
             }}
           >
             <TrendingUp className="h-4 w-4 shrink-0 text-primary" aria-hidden />
@@ -584,8 +636,14 @@ function ExerciseFocus({
           rpe={rpe}
           weightStep={weightStep}
           loadType={loadType}
-          onWeight={setWeight}
-          onReps={setReps}
+          onWeight={(v) => {
+            setWeight(v)
+            setTouched(true)
+          }}
+          onReps={(v) => {
+            setReps(v)
+            setTouched(true)
+          }}
           onKind={(k) => {
             setWarmup(k === 'warmup')
             setSetType(k === 'drop' || k === 'backoff' ? k : 'normal')
@@ -721,21 +779,54 @@ function ExerciseFocus({
               weightStep={weightStep}
               loadType={loadType}
               submitLabel="Speichern"
-              onSubmit={(v) => {
+              disabled={updateSet.isPending || deleteSet.isPending}
+              // Sheet erst nach Erfolg schließen: schlägt das Speichern fehl, bleibt die Eingabe stehen
+              onSubmit={(v) =>
                 updateSet.mutate(
                   { setId: editing.id, data: v },
-                  { onSuccess: refresh, onError: showError },
+                  {
+                    onSuccess: () => {
+                      setEditing(null)
+                      return refresh()
+                    },
+                    onError: showError,
+                  },
                 )
-                setEditing(null)
-              }}
+              }
             />
             <Button
               variant="destructive"
               className="w-full"
               aria-label="Satz löschen"
+              disabled={updateSet.isPending || deleteSet.isPending}
               onClick={() => {
-                deleteSet.mutate({ setId: editing.id }, { onSuccess: refresh, onError: showError })
-                setEditing(null)
+                const { reps, weight_kg, is_warmup, set_type, rpe } = editing
+                deleteSet.mutate(
+                  { setId: editing.id },
+                  {
+                    onSuccess: () => {
+                      setEditing(null)
+                      // shortcut: Rückgängig legt den Satz neu an, er landet am Ende der Übung;
+                      // für die ursprüngliche Position bräuchte es ein Wiederherstellen im Backend
+                      toast('Satz gelöscht', {
+                        action: {
+                          label: 'Rückgängig',
+                          // mutateAsync: läuft auch, wenn die Übung inzwischen gewechselt wurde
+                          onClick: () =>
+                            void addSet
+                              .mutateAsync({
+                                seId: se.id,
+                                data: { reps, weight_kg, is_warmup, set_type, rpe },
+                              })
+                              .catch(showError)
+                              .finally(refresh),
+                        },
+                      })
+                      return refresh()
+                    },
+                    onError: showError,
+                  },
+                )
               }}
             >
               Satz löschen
@@ -752,7 +843,7 @@ export function WorkoutPage() {
   const id = Number(sessionId)
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const { data: session, isLoading, error } = useGetSessionDetail(id)
+  const { data: session, isLoading, error, refetch } = useGetSessionDetail(id)
   const exercises = useListExercises({ limit: 1000, include_inactive: true })
   // Vergleichswerte und Ziele kommen vom Plantag der Session, nicht vom heutigen Wochentag
   const previous = useGetSessionPrevious(id)
@@ -772,13 +863,23 @@ export function WorkoutPage() {
   const [moment, setMoment] = useState<RecordMomentData | null>(null)
   const [editing, setEditing] = useState(false)
   const [askPlan, setAskPlan] = useState(false)
+  const [askFinish, setAskFinish] = useState(false)
 
   if (isLoading) return <Spinner />
-  if (error || !session) {
+  // Vorhandene Daten bleiben stehen, auch wenn ein späteres Nachladen scheitert
+  if (!session) {
     return (
       <>
         <PageHeader title="Workout" back="/" />
-        <EmptyState title="Session nicht gefunden" />
+        {error instanceof ApiError && error.status === 404 ? (
+          <EmptyState title="Session nicht gefunden" />
+        ) : (
+          // ohne Fehler und ohne Daten: Abfrage pausiert, weil das Gerät offline ist
+          <ErrorState
+            message={error ? errorMessage(error) : OFFLINE_MESSAGE}
+            onRetry={() => void refetch()}
+          />
+        )}
       </>
     )
   }
@@ -882,7 +983,9 @@ export function WorkoutPage() {
   const planDiffers =
     previous.data?.plan_day_name != null &&
     previous.data.planned_exercise_ids.join() !== session.exercises.map((x) => x.exercise_id).join()
-  const onFinish = () => (planDiffers ? setAskPlan(true) : finishNow('Training beendet'))
+  // Beenden nie mit einem einzigen Tipp: danach lassen sich keine Sätze mehr erfassen
+  const onFinish = () => (planDiffers ? setAskPlan(true) : setAskFinish(true))
+  const setCount = session.exercises.reduce((n, x) => n + x.sets.length, 0)
   const onUpdatePlanAndFinish = () =>
     applyToPlan.mutate(
       { sessionId: id },
@@ -1010,6 +1113,28 @@ export function WorkoutPage() {
           </div>
         )}
       </div>
+      <Sheet open={askFinish} onOpenChange={setAskFinish} title="Training beenden?">
+        <div className="flex flex-col gap-2 pb-2">
+          <p className="text-sm text-muted-foreground">
+            {setCount === 0
+              ? 'Du hast noch keinen Satz erfasst.'
+              : `${setCount} ${setCount === 1 ? 'Satz' : 'Sätze'} erfasst.`}{' '}
+            Nach dem Beenden kannst du keine weiteren Sätze hinzufügen.
+          </p>
+          <Button
+            disabled={finish.isPending}
+            onClick={() => {
+              setAskFinish(false)
+              finishNow('Training beendet')
+            }}
+          >
+            Training beenden
+          </Button>
+          <Button variant="outline" onClick={() => setAskFinish(false)}>
+            Weiter trainieren
+          </Button>
+        </div>
+      </Sheet>
       <Sheet open={askPlan} onOpenChange={setAskPlan} title="Plan aktualisieren?">
         <div className="flex flex-col gap-2 pb-2">
           <p className="text-sm text-muted-foreground">

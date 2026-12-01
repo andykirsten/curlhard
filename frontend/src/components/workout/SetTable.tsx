@@ -92,7 +92,9 @@ export function SetTable({
                 <button
                   type="button"
                   aria-label={`Satz ${number ?? SET_KINDS.find((k) => k.value === kindOf(s))!.name} bearbeiten`}
-                  className={`${grid} w-full py-[7px] text-left`}
+                  // Negative ID: optimistisch angezeigt, vom Server noch nicht bestätigt
+                  disabled={s.id < 0}
+                  className={`${grid} w-full py-[7px] text-left disabled:opacity-60`}
                   onClick={() => onSelect(s)}
                 >
                   <span className="font-display text-lg text-muted-foreground">

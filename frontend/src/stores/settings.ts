@@ -34,8 +34,16 @@ export function isDark(theme: Theme, prefersDark: boolean): boolean {
   return theme === 'dark' || (theme === 'system' && prefersDark)
 }
 
+// hsl(38 24% 91%), --background des hellen Themes
+const THEME_COLOR_LIGHT = '#EEEAE3'
+
 export function applyTheme(theme: Theme): void {
   const prefersDark =
     typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-color-scheme: dark)').matches
-  document.documentElement.classList.toggle('dark', isDark(theme, prefersDark))
+  const dark = isDark(theme, prefersDark)
+  document.documentElement.classList.toggle('dark', dark)
+  // Statusleiste/Browser-UI in der Hintergrundfarbe des Themes (--background aus index.css)
+  document
+    .querySelector('meta[name="theme-color"]')
+    ?.setAttribute('content', dark ? '#0D0C0B' : THEME_COLOR_LIGHT)
 }
