@@ -25,7 +25,8 @@ import {
 } from '@/api'
 import { ExercisePicker } from '@/components/ExercisePicker'
 import { WeekdayChips } from '@/components/WeekdayChips'
-import { EmptyState, PageHeader, Spinner } from '@/components/Layout'
+import { ApiError } from '@/api/fetcher'
+import { EmptyState, ErrorState, PageHeader, Spinner } from '@/components/Layout'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -35,7 +36,7 @@ import { Label } from '@/components/ui/label'
 import { WEEKDAYS, WEEKDAYS_SHORT } from '@/lib/dates'
 import { reorderIds } from '@/lib/reorder'
 import { groupRuns, toggleLink } from '@/lib/superset'
-import { errorMessage } from '@/lib/query'
+import { errorMessage, OFFLINE_MESSAGE } from '@/lib/query'
 import { useSortSensors } from '@/lib/useSortSensors'
 
 function SortableRow({
@@ -361,9 +362,10 @@ function DayCard({
                         type="button"
                         aria-label="Übung entfernen"
                         className="rounded-md p-2 hover:bg-accent"
-                        onClick={() =>
-                          deleteEx.mutate({ peId: pe.id }, { onSuccess: refresh, onError: fail })
-                        }
+                        onClick={() => {
+                          if (confirm('Übung aus dem Trainingstag entfernen?'))
+                            deleteEx.mutate({ peId: pe.id }, { onSuccess: refresh, onError: fail })
+                        }}
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
@@ -409,7 +411,7 @@ export function PlanEditorPage() {
   const id = Number(planId)
   const queryClient = useQueryClient()
   const sensors = useSortSensors()
-  const { data: plan, isLoading } = useGetPlan(id)
+  const { data: plan, isLoading, error, refetch } = useGetPlan(id)
   const exercises = useListExercises({ limit: 1000, include_inactive: true })
   const updatePlan = useUpdatePlan()
   const createDay = useCreateDay()
@@ -417,7 +419,21 @@ export function PlanEditorPage() {
   const [dayName, setDayName] = useState('')
 
   if (isLoading) return <Spinner />
-  if (!plan) return <EmptyState title="Plan nicht gefunden" />
+  if (!plan) {
+    return (
+      <>
+        <PageHeader title="Plan" back="/plans" />
+        {error instanceof ApiError && error.status === 404 ? (
+          <EmptyState title="Plan nicht gefunden" />
+        ) : (
+          <ErrorState
+            message={error ? errorMessage(error) : OFFLINE_MESSAGE}
+            onRetry={() => void refetch()}
+          />
+        )}
+      </>
+    )
+  }
   const names = new Map((exercises.data ?? []).map((e) => [e.id, e.name]))
   const refresh = () => queryClient.invalidateQueries()
   const fail = (e: unknown) => toast.error(errorMessage(e))

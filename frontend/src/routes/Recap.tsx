@@ -26,7 +26,7 @@ export function RecapPage() {
 
   if (recap.data) return <RecapHud key={id} recap={recap.data} onClose={close} />
   return (
-    <div className="dark safe-top safe-bottom fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-[#0D0C0B] p-6 text-center text-foreground">
+    <div className="dark safe-top safe-bottom fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-[#0D0C0B] p-6 text-center text-foreground [--safe-min-b:1.5rem] [--safe-min-t:1.5rem]">
       {recap.isError ? (
         <p role="alert" className="text-lg font-semibold">
           {errorMessage(recap.error)}

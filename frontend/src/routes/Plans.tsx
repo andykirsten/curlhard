@@ -18,7 +18,7 @@ import {
   type PublicPlanSummary,
 } from '@/api'
 import { CycleCard } from '@/components/CycleCard'
-import { EmptyState, PageHeader, Spinner } from '@/components/Layout'
+import { EmptyState, ErrorState, PageHeader, Spinner } from '@/components/Layout'
 import { Avatar } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { Badge, Card, CardContent } from '@/components/ui/card'
@@ -30,7 +30,7 @@ import { errorMessage } from '@/lib/query'
 
 export function PlansPage() {
   const queryClient = useQueryClient()
-  const { data, isLoading } = useListPlans()
+  const { data, isLoading, error, refetch } = useListPlans()
   const create = useCreatePlan()
   const activate = useActivatePlan()
   const duplicate = useDuplicatePlan()
@@ -143,6 +143,9 @@ export function PlansPage() {
             </form>
 
             {isLoading && <Spinner />}
+            {error && !data && (
+              <ErrorState message={errorMessage(error)} onRetry={() => void refetch()} />
+            )}
             {data?.length === 0 && (
               <EmptyState
                 title="Noch keine Pläne"

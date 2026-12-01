@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router'
 
 export function PrivacyPage() {
   return (
-    <main className="safe-top mx-auto max-w-xl space-y-4 px-5 py-8 text-sm leading-relaxed">
+    <main className="safe-top mx-auto max-w-xl space-y-4 px-5 py-8 text-sm leading-relaxed [--safe-min-t:2rem]">
       <Link to="/" className="text-primary underline">
         ← Zurück
       </Link>

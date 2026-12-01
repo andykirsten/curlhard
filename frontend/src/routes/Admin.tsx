@@ -145,14 +145,16 @@ export function AdminPage() {
                   <Button
                     size="sm"
                     variant="ghost"
-                    onClick={() =>
+                    onClick={() => {
+                      if (!confirm('Einladung löschen?')) return
                       remove.mutate(
                         { inviteId: inv.id },
                         {
                           onSuccess: () => void queryClient.invalidateQueries(),
+                          onError: (e) => toast.error(errorMessage(e)),
                         },
                       )
-                    }
+                    }}
                   >
                     Löschen
                   </Button>

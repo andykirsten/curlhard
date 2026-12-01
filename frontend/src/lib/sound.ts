@@ -24,6 +24,8 @@ export function unlockAudio(): void {
 export function beep(times = 3): void {
   if (!ctx) return
   try {
+    // Nach Bildschirmsperre ist der Kontext pausiert („suspended“/„interrupted“)
+    if (ctx.state !== 'running') void ctx.resume()
     for (let i = 0; i < times; i++) {
       const osc = ctx.createOscillator()
       const gain = ctx.createGain()

@@ -1,14 +1,16 @@
 import { useState } from 'react'
+import { RestTimer } from '@/components/RestTimer'
 import { RpePicker } from '@/components/RpePicker'
 import { Stepper } from '@/components/Stepper'
 import { Sheet } from '@/components/ui/sheet'
 import { SET_KINDS, type SetKind } from '@/lib/setKind'
+import { useOnline } from '@/lib/useOnline'
 import { formatWeight } from '@/lib/weight'
 
 /**
  * Ein Eingabe-Dock im Daumenbereich: Kilo/Wdh-Stepper für den nächsten Satz,
  * optionale RPE-Auswahl, Satzart-Auswahl und „Satz abhaken“. Zustand liegt beim Aufrufer, damit die
- * aktive Tabellenzeile die Werte live spiegeln kann.
+ * aktive Tabellenzeile die Werte live spiegeln kann. Der Pausen-Timer sitzt als Leiste oben im Dock.
  */
 export function InputDock({
   weight,
@@ -44,9 +46,16 @@ export function InputDock({
   const warmup = kind === 'warmup'
   const [pickerOpen, setPickerOpen] = useState(false)
   const current = SET_KINDS.find((k) => k.value === kind)!
+  const online = useOnline()
   return (
-    <div className="safe-bottom fixed inset-x-0 bottom-0 z-20 mx-auto w-full max-w-xl md:max-w-2xl rounded-t-[28px] border-t bg-card px-4 pb-4 pt-3 shadow-[0_-8px_24px_rgba(0,0,0,0.12)]">
+    <div className="safe-bottom fixed inset-x-0 bottom-0 z-20 mx-auto w-full max-w-xl md:max-w-2xl rounded-t-[28px] border-t bg-card px-4 pt-3 shadow-[0_-8px_24px_rgba(0,0,0,0.12)] [--safe-min-b:1rem]">
       <div className="flex flex-col gap-2.5">
+        {!online && (
+          <p role="status" className="text-center text-xs font-semibold text-destructive">
+            Offline – Sätze werden gesendet, sobald du wieder Netz hast
+          </p>
+        )}
+        <RestTimer />
         {plates && !isTime && (
           <button
             type="button"
@@ -96,6 +105,7 @@ export function InputDock({
           <button
             type="button"
             disabled={disabled}
+            data-log-submit
             className="flex h-16 flex-1 items-center justify-center gap-2 rounded-2xl bg-primary font-display text-[26px] uppercase tracking-wide text-primary-foreground disabled:opacity-50"
             onClick={onSubmit}
           >

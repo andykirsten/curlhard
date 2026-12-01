@@ -1,4 +1,4 @@
-import { useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { ChevronRight, Plus } from 'lucide-react'
 import { useState } from 'react'
@@ -12,7 +12,7 @@ import {
   useUpdateExercise,
   type ExerciseRead,
 } from '@/api'
-import { EmptyState, PageHeader, Spinner } from '@/components/Layout'
+import { EmptyState, ErrorState, PageHeader, Spinner } from '@/components/Layout'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/card'
 import { Input, Select } from '@/components/ui/input'
@@ -179,12 +179,16 @@ export function ExercisesPage() {
   const me = useMe()
   const muscles = useListMuscleGroups()
   const equipment = useListEquipment()
-  const { data, isLoading } = useListExercises({
-    search: search || undefined,
-    muscle_group: muscle === '' ? undefined : muscle,
-    equipment: equip === '' ? undefined : equip,
-    limit: 1000,
-  })
+  const { data, isLoading, error, refetch } = useListExercises(
+    {
+      search: search || undefined,
+      muscle_group: muscle === '' ? undefined : muscle,
+      equipment: equip === '' ? undefined : equip,
+      limit: 1000,
+    },
+    // Liste bleibt beim Tippen stehen, statt bei jedem Buchstaben zu „Lädt …“ zu wechseln
+    { query: { placeholderData: keepPreviousData } },
+  )
   const isAdmin = me.data?.role === 'admin'
   const muscleName = new Map((muscles.data ?? []).map((m) => [m.id, m.name]))
 
@@ -233,6 +237,9 @@ export function ExercisesPage() {
           </Select>
         </div>
         {isLoading && <Spinner />}
+        {error && !data && (
+          <ErrorState message={errorMessage(error)} onRetry={() => void refetch()} />
+        )}
         {data?.length === 0 && (
           <EmptyState
             title="Keine Übungen gefunden"

@@ -1,3 +1,4 @@
+import { keepPreviousData } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useListExercises, type ExerciseRead } from '@/api'
 import { Input } from '@/components/ui/input'
@@ -11,10 +12,10 @@ interface ExercisePickerProps {
 
 export function ExercisePicker({ open, onOpenChange, onPick }: ExercisePickerProps) {
   const [search, setSearch] = useState('')
-  const { data, isLoading } = useListExercises({
-    search: search || undefined,
-    limit: 100,
-  })
+  const { data, isLoading } = useListExercises(
+    { search: search || undefined, limit: 100 },
+    { query: { placeholderData: keepPreviousData } },
+  )
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title="Übung wählen">
       <Input

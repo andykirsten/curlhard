@@ -10,15 +10,9 @@ const FINISHED_VISIBLE_MS = 8000
 /**
  * Pausen-Timer: rechnet mit gespeichertem Endzeitpunkt statt Zählern.
  * Nach Bildschirmsperre/Tab-Wechsel wird beim Zurückkehren neu berechnet.
+ * Kompakte Leiste im Eingabe-Dock, damit „Satz abhaken“ während der Pause erreichbar bleibt.
  */
-export function RestTimer({
-  now = () => Date.now(),
-  focus = false,
-}: {
-  now?: () => number
-  /** Im Fokusmodus (Workout) ohne Tab-Leiste: Dock weiter unten */
-  focus?: boolean
-}) {
+export function RestTimer({ now = () => Date.now() }: { now?: () => number }) {
   const endsAt = useActiveSession((s) => s.restEndsAt)
   const total = useActiveSession((s) => s.restTotalSec)
   const clear = useActiveSession((s) => s.clearRest)
@@ -48,8 +42,35 @@ export function RestTimer({
     if (finished && endsAt != null && notified.current !== endsAt) {
       notified.current = endsAt
       beep()
+      // Android; iOS Safari kennt keine Vibration
+      if ('vibrate' in navigator) navigator.vibrate([200, 100, 200])
     }
   }, [finished, endsAt])
+
+  // Bildschirm während der Pause anlassen, sonst bleibt das Pausenende am gesperrten Gerät unbemerkt
+  useEffect(() => {
+    if (endsAt == null || finished || !('wakeLock' in navigator)) return
+    let lock: WakeLockSentinel | null = null
+    let cancelled = false
+    const acquire = () => {
+      if (document.visibilityState !== 'visible') return
+      navigator.wakeLock
+        .request('screen')
+        .then((l) => {
+          if (cancelled) void l.release()
+          else lock = l
+        })
+        .catch(() => undefined)
+    }
+    acquire()
+    // Das System gibt die Sperre beim Verlassen der Seite frei: beim Zurückkehren neu anfordern
+    document.addEventListener('visibilitychange', acquire)
+    return () => {
+      cancelled = true
+      document.removeEventListener('visibilitychange', acquire)
+      void lock?.release()
+    }
+  }, [endsAt, finished])
 
   // „Pause vorbei“ schließt sich nach kurzer Zeit selbst (auch bei einem alten, wiederhergestellten Timer)
   useEffect(() => {
@@ -62,28 +83,24 @@ export function RestTimer({
   const remaining = remainingSeconds(endsAt, tick)
   const progress = total > 0 ? Math.min(100, ((total - remaining) / total) * 100) : 100
 
-  // Im Fokusmodus (Workout) ersetzt das Dock das Eingabe-Dock am unteren Rand,
-  // sonst sitzt es über der Tab-Leiste.
-  const position = `fixed inset-x-0 z-30 mx-auto w-full max-w-xl md:max-w-2xl ${focus ? 'bottom-0' : 'bottom-16 md:bottom-4 md:pl-20 lg:pl-60'}`
-
   if (finished) {
     return (
       <div
         role="timer"
-        aria-live="off"
-        className={`${position} safe-bottom bg-primary text-primary-foreground`}
+        aria-live="assertive"
+        className="overflow-hidden rounded-2xl bg-primary text-primary-foreground"
       >
         <button
           type="button"
           aria-label="Timer schließen"
-          className="flex w-full items-center justify-between gap-3 px-5 pb-6 pt-4 text-left"
+          className="flex min-h-[52px] w-full items-center justify-between gap-3 px-4 py-2 text-left"
           onClick={clear}
         >
           <span>
             <span className="block text-[11px] font-bold uppercase tracking-[0.16em] opacity-80">
               Pause vorbei
             </span>
-            <span className="block font-display text-3xl uppercase leading-tight">
+            <span className="block font-display text-2xl uppercase leading-tight">
               Ab an die Bank!
             </span>
             <span className="sr-only" data-testid="timer-clock">
@@ -100,45 +117,34 @@ export function RestTimer({
     <div
       role="timer"
       aria-live="off"
-      className={`${position} safe-bottom rounded-t-[28px] bg-foreground text-background`}
+      className="overflow-hidden rounded-2xl bg-foreground text-background"
     >
-      <div className="h-[5px] overflow-hidden rounded-t-[28px]">
+      <div className="h-1">
         <div
           className="h-full origin-left bg-primary transition-transform"
           style={{ transform: `scaleX(${progress / 100})` }}
         />
       </div>
-      <div className="px-5 pb-6 pt-3">
-        <div className="flex items-end justify-between gap-3">
-          <div>
-            <div className="text-[11px] font-bold uppercase tracking-[0.16em] opacity-70">
-              Pause · Ziel {formatClock(total)}
-            </div>
-            <div
-              className="font-display text-[50px] leading-none tabular-nums"
-              data-testid="timer-clock"
-            >
-              {formatClock(remaining)}
-            </div>
+      <div className="flex items-center gap-2 py-1.5 pl-4 pr-1.5">
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-[11px] font-bold uppercase tracking-[0.16em] opacity-70">
+            Pause · Ziel {formatClock(total)}
+          </div>
+          <div className="font-display text-3xl leading-none tabular-nums" data-testid="timer-clock">
+            {formatClock(remaining)}
           </div>
         </div>
-        <div className="mt-3 grid grid-cols-2 gap-3">
-          <Button
-            type="button"
-            variant="outline"
-            className="h-[52px] rounded-2xl border-2 border-background bg-transparent text-base font-bold text-background hover:bg-background/10 hover:text-background"
-            onClick={() => extend(30)}
-          >
-            +30 s
-          </Button>
-          <Button
-            type="button"
-            className="h-[52px] rounded-2xl text-base font-bold"
-            onClick={clear}
-          >
-            Weiter
-          </Button>
-        </div>
+        <Button
+          type="button"
+          variant="outline"
+          className="rounded-xl border-2 border-background bg-transparent px-3 font-bold text-background hover:bg-background/10 hover:text-background"
+          onClick={() => extend(30)}
+        >
+          +30 s
+        </Button>
+        <Button type="button" className="rounded-xl px-3 font-bold" onClick={clear}>
+          Weiter
+        </Button>
       </div>
     </div>
   )

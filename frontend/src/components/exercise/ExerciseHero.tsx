@@ -74,6 +74,10 @@ export function ExerciseHero({
         backgroundColor: 'hsl(var(--card))',
       }}
     >
+      {/* Der Seitenkopf kürzt lange Namen ab: hier steht der Name vollständig */}
+      <p className="mb-3 hyphens-auto break-words font-display text-3xl uppercase leading-none">
+        {exercise.name}
+      </p>
       <div className="flex flex-wrap items-center gap-2">
         <p className="text-[13px] font-bold uppercase leading-none tracking-[0.18em] text-primary">
           {isTime ? 'Längste Haltezeit' : 'Geschätztes Maximum · e1RM'}
@@ -82,10 +86,10 @@ export function ExerciseHero({
         <Badge variant="secondary">{LOAD_LABEL[exercise.load_type] ?? exercise.load_type}</Badge>
       </div>
 
-      <div className="mt-3 flex items-end justify-between gap-4">
+      <div className="mt-3 flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
           <p
-            className="font-display text-7xl leading-none tabular-nums md:text-8xl"
+            className="font-display text-6xl leading-none tabular-nums sm:text-7xl md:text-8xl"
             aria-label={
               bigTarget == null ? 'Noch kein Wert' : isTime ? formatSeconds(bigTarget) : kg(bigTarget)
             }

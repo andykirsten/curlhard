@@ -11,14 +11,14 @@ import {
   type TodayExercise,
 } from '@/api'
 import { DeloadCard } from '@/components/DeloadCard'
-import { EmptyState, PageHeader, Spinner } from '@/components/Layout'
+import { EmptyState, ErrorState, PageHeader, Spinner } from '@/components/Layout'
 import { WeekStrip } from '@/components/WeekStrip'
 import { Avatar } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { Badge, Card, CardContent } from '@/components/ui/card'
 import { cycleWeek } from '@/lib/cycle'
 import { apiWeekday } from '@/lib/dates'
-import { errorMessage } from '@/lib/query'
+import { errorMessage, OFFLINE_MESSAGE } from '@/lib/query'
 import { useLocalDayStart } from '@/lib/useLocalDayStart'
 import { buildWeek, dayKicker, planByWeekday, splitDayName, weekRangeLabel } from '@/lib/week'
 import { formatWeight } from '@/lib/weight'
@@ -95,7 +95,7 @@ export function TodayPage() {
   const [selected, setSelected] = useState(0)
   const dayStart = useLocalDayStart(() => setSelected(0))
   const weekday = (apiWeekday(dayStart) + selected) % 7
-  const { data, isLoading, error } = useToday(
+  const { data, isLoading, error, refetch } = useToday(
     { weekday },
     { query: { placeholderData: keepPreviousData } },
   )
@@ -107,7 +107,10 @@ export function TodayPage() {
   const startSession = useActiveSession((s) => s.startSession)
   const activeId = useActiveSession((s) => s.sessionId)
 
-  const start = (planDayId?: number) =>
+  const start = (planDayId?: number) => {
+    // Ein neuer Start würde den Zeiger auf das laufende Training überschreiben
+    if (activeId != null && !confirm('Es läuft noch ein Training. Trotzdem ein neues starten?'))
+      return
     create.mutate(
       { data: { plan_day_id: planDayId ?? null } },
       {
@@ -122,6 +125,7 @@ export function TodayPage() {
         onError: (e) => toast.error(errorMessage(e)),
       },
     )
+  }
 
   const byWeekday = useMemo(
     () => planByWeekday([...(data?.day ? [data.day] : []), ...(data?.other_days ?? [])]),
@@ -137,7 +141,17 @@ export function TodayPage() {
   const done = selDay.status === 'done'
 
   if (isLoading) return <Spinner />
-  if (error) return <p className="p-6 text-destructive">{errorMessage(error)}</p>
+  if (!data) {
+    return (
+      <>
+        <PageHeader title="Heute" profile />
+        <ErrorState
+          message={error ? errorMessage(error) : OFFLINE_MESSAGE}
+          onRetry={() => void refetch()}
+        />
+      </>
+    )
+  }
 
   return (
     <>
@@ -153,7 +167,7 @@ export function TodayPage() {
           <Card className="border-primary lg:col-span-2">
             <CardContent className="flex items-center justify-between">
               <span className="font-medium">Ein Training läuft noch</span>
-              <Button asChild size="sm">
+              <Button asChild>
                 <Link to="/workout/$sessionId" params={{ sessionId: String(activeId) }}>
                   Fortsetzen
                 </Link>
@@ -173,7 +187,7 @@ export function TodayPage() {
                 <Button asChild>
                   <Link to="/plans">Plan anlegen</Link>
                 </Button>
-                <Button variant="outline" onClick={() => start()}>
+                <Button variant="outline" disabled={create.isPending} onClick={() => start()}>
                   Freie Session
                 </Button>
               </div>
@@ -293,14 +307,19 @@ export function TodayPage() {
                 </h2>
                 <div className="flex flex-wrap gap-2">
                   {data.other_days.map((d) => (
-                    <Button key={d.id} variant="outline" size="sm" onClick={() => start(d.id)}>
+                    <Button
+                      key={d.id}
+                      variant="outline"
+                      disabled={create.isPending}
+                      onClick={() => start(d.id)}
+                    >
                       {d.name}
                     </Button>
                   ))}
                 </div>
               </>
             )}
-            <Button variant="ghost" onClick={() => start()}>
+            <Button variant="ghost" disabled={create.isPending} onClick={() => start()}>
               Freie Session starten
             </Button>
           </section>

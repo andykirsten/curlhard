@@ -28,7 +28,7 @@ export function RpePicker({
             role="radio"
             aria-checked={selected}
             aria-label={`RPE ${v}${v === 10 ? ', bis zum Versagen' : `, ${10 - v} in Reserve`}`}
-            className={`${compact ? 'h-8' : 'h-10'} flex-1 rounded-xl border-2 text-sm font-bold tabular-nums ${
+            className={`${compact ? 'h-10' : 'h-11'} flex-1 rounded-xl border-2 text-sm font-bold tabular-nums ${
               selected ? 'border-foreground bg-foreground text-background' : 'border-border'
             }`}
             onClick={() => onChange(selected ? null : v)}

@@ -10,11 +10,12 @@ import { BarChart3, ClipboardList, Dumbbell, History, Home } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useMe } from '@/api'
 import { AmbientLayer } from '@/components/AmbientLayer'
-import { RestTimer } from '@/components/RestTimer'
 import { Avatar } from '@/components/ui/avatar'
+import { Button } from '@/components/ui/button'
 import { ambientProfileFor, useRestRunning } from '@/lib/ambient'
 import { cn } from '@/lib/utils'
 import { useIsTabletUp } from '@/lib/useMediaQuery'
+import { useOnline } from '@/lib/useOnline'
 
 const NAV = [
   { to: '/', label: 'Heute', icon: Home },
@@ -101,6 +102,7 @@ export function AppLayout() {
   // Nur eine Navigation im DOM: Sidebar ab Tablet, sonst Tab-Leiste
   const tabletUp = useIsTabletUp()
   const sidebar = tabletUp && !focus
+  const online = useOnline()
   return (
     <div
       className={cn(
@@ -131,7 +133,15 @@ export function AppLayout() {
           <Outlet />
         </div>
       </div>
-      {focus && <RestTimer focus />}
+      {/* Im Workout steht der Offline-Hinweis im Eingabe-Dock */}
+      {!online && !focus && (
+        <p
+          role="status"
+          className="pointer-events-none fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 mx-auto w-fit rounded-full bg-foreground px-3 py-1 text-xs font-semibold text-background shadow md:bottom-4"
+        >
+          Offline – Daten können veraltet sein
+        </p>
+      )}
       {!focus && (sidebar ? <Sidebar /> : <BottomNav />)}
     </div>
   )
@@ -152,12 +162,12 @@ export function PageHeader({ title, back, backHistory, actions, profile }: PageH
   const canGoBack = useCanGoBack()
   const me = useMe()
   return (
-    <header className="safe-top sticky top-0 z-10 flex items-center gap-2 border-b bg-background/95 px-4 py-3 backdrop-blur">
+    <header className="safe-top sticky top-0 z-10 flex items-center gap-2 border-b bg-background/95 px-4 py-3 backdrop-blur [--safe-min-t:0.75rem]">
       {back && (
         <button
           type="button"
           aria-label="Zurück"
-          className="-ml-2 rounded-md px-2 py-1 text-lg"
+          className="-my-1.5 -ml-3 flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-lg"
           onClick={() => {
             if (backHistory && canGoBack) router.history.back()
             else void navigate({ to: back })
@@ -192,6 +202,19 @@ export function EmptyState({
       <p className="font-display text-2xl uppercase">{title}</p>
       {hint && <p className="text-sm text-muted-foreground">{hint}</p>}
       {action}
+    </div>
+  )
+}
+
+/** Ladefehler mit Wiederholen. */
+export function ErrorState({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <div role="alert" className="flex flex-col items-center gap-3 px-6 py-12 text-center">
+      <p className="font-display text-2xl uppercase">Das hat nicht geklappt</p>
+      <p className="text-sm text-muted-foreground">{message}</p>
+      <Button variant="outline" onClick={onRetry}>
+        Erneut versuchen
+      </Button>
     </div>
   )
 }
